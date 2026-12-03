@@ -417,7 +417,7 @@ end
 T._perf = PERF
 
 function T:Name()        return "CHZ Moho Flipbook" end
-function T:Version()     return "1.0.0" end   -- release 1.0.0 (3 Dec 2026), made from F-2.16br   -- 3 Dec: riffle selection checked before the name box   -- 3 Dec: Delete All Poses / Delete All Riffles (menus only)   -- 28 Nov: clearer re-pick note for Full/Minimal   -- 28 Nov: space between interp and P B   -- 28 Nov: line after Settings; none between Pose and Riffle   -- 28 Nov: Fix menu -> Repair and Claim picture buttons   -- 28 Nov: 4 px between controls (2 too tight)   -- 28 Nov: tighter bar for 175%   -- 28 Nov: bar mirrors the Fimeline title bar; name boxes removed   -- 28 Nov: Riffle box needs 2+ adjacent fages   -- 28 Nov: naming in a gap captures a proper fage   -- 28 Nov: Full bar = marked-up bar; Minimal bar added   -- 28 Nov: compact bar laid out from Doug's mark-up   -- 28 Nov: compact options bar (fits 150% laptop screens)   -- 26 Nov: test build after F-2.16z   -- 26 Nov: Bug Hunt fixes; bigger +; three-dots Settings; Refresh Preview Images button
+function T:Version()     return "1.1.0a" end   -- 1.1.0a (3 Dec 2026): Fimeline Top/Bottom arrow; Minimal bar Settings at the right end   -- release 1.0.0 (3 Dec 2026), made from F-2.16br   -- 3 Dec: riffle selection checked before the name box   -- 3 Dec: Delete All Poses / Delete All Riffles (menus only)   -- 28 Nov: clearer re-pick note for Full/Minimal   -- 28 Nov: space between interp and P B   -- 28 Nov: line after Settings; none between Pose and Riffle   -- 28 Nov: Fix menu -> Repair and Claim picture buttons   -- 28 Nov: 4 px between controls (2 too tight)   -- 28 Nov: tighter bar for 175%   -- 28 Nov: bar mirrors the Fimeline title bar; name boxes removed   -- 28 Nov: Riffle box needs 2+ adjacent fages   -- 28 Nov: naming in a gap captures a proper fage   -- 28 Nov: Full bar = marked-up bar; Minimal bar added   -- 28 Nov: compact bar laid out from Doug's mark-up   -- 28 Nov: compact options bar (fits 150% laptop screens)   -- 26 Nov: test build after F-2.16z   -- 26 Nov: Bug Hunt fixes; bigger +; three-dots Settings; Refresh Preview Images button
 function T:UILabel()     return "Moho Flipbook" end
 function T:Creator()     return "Cheesoid (Doug Craven using Anthropic Claude)" end
 function T:Description() return "Pose bones; pages with holds on the canvas; snapshot/name/copy poses; drag to retime; Pose Test" end
@@ -478,6 +478,7 @@ T.step        = 1         -- Snapshot jumps ahead this many frames (default 1, v
 T.holdDefault = 4         -- new pages hold this many frames
 T.large       = false     -- strip size: false = Compact, true = Large (corner button)
 T.mini        = false     -- F-2.16: minimized: only the button row and the timing bar
+T.atTop       = false     -- 1.1.0a (Gugarts / Doug, 3 Dec): Fimeline docked at the top of the view (arrow on its title bar)
 T.holdOn      = false     -- Hold drop-down: Off / Extra key / Built-in
 T.holdMode    = "native"  -- "native" = Built-in hold (default here); "keys" = extra key at the hold end
 T.snapType    = "key"
@@ -492,7 +493,7 @@ T.askName     = true      -- Settings: ask for a name on each capture (default o
 T.savedInterp = {}
 T.pauseLen    = 6         -- v5.4: pause length (frames)
 -- 26 Nov (Doug): remembered between sessions (SavePrefs / LoadPrefs), on top of the ones saved by name
-T.PREF_BOOLS = { "askName", "noBrkNames", "autoNum", "showPoses", "showCtrl", "holdOn", "jump", "large", "mini", "barMinimal" }
+T.PREF_BOOLS = { "askName", "noBrkNames", "autoNum", "showPoses", "showCtrl", "holdOn", "jump", "large", "mini", "barMinimal", "atTop" }
 T.PREF_NUMS  = { "step", "holdDefault", "pauseLen" }
 T.pauseUnits  = "frames"  -- F-2.16: the PAUSE pill counts in "frames" (default) or "seconds"
 T.pauseSecs   = 0.25      -- F-2.16: pause length when counting in seconds
@@ -529,6 +530,8 @@ T.TIPS = {   -- F-2.16: Fimeline tooltips say what each thing is / does (Doug: n
 	interp = "INTERPOLATION",
 	size = "MAXIMIZE / RESTORE DOWN",
 	mini = "MINIMIZE",
+	posUp = "MOVE FIMELINE TO THE TOP",
+	posDown = "MOVE FIMELINE TO THE BOTTOM",
 	scheme = "COLOUR SCHEME",
 	playhead = "PLAYHEAD",
 	plus = "NEW FAGE GOES HERE",
@@ -4607,9 +4610,19 @@ function T:DrawStrip(moho, view)
 	if mini then top0 = H - 8 - 84 * k end
 	-- GZ-2: a title bar of its own along the top, like a window (the panel grows 6 upward to hold it)
 	local top, bottom = top0 - 12 * k, H - 8
+	-- 1.1.0a (Gugarts / Doug, 3 Dec): docked at the top of the view. Same panel, same height;
+	-- everything inside is placed from top0, so only top0 moves. (Minimized still hides the
+	-- tiles below the bottom of the view, so that works the same up here.)
+	if self.atTop then
+		local ph = bottom - top
+		top = 8
+		bottom = top + ph
+		top0 = top + 12 * k
+	end
 	local titleH = 20 * k
 	if self.wfEdit then
-		self:DrawWireEditor(moho, g, k, left, right, math.min(top, bottom - 0.62 * H), bottom, hits)
+		if self.atTop then self:DrawWireEditor(moho, g, k, left, right, top, math.max(bottom, top + 0.62 * H), hits)   -- 1.1.0a: grows downward at the top
+		else self:DrawWireEditor(moho, g, k, left, right, math.min(top, bottom - 0.62 * H), bottom, hits) end
 		g:Pop()
 		self.hits = hits
 		return
@@ -4914,7 +4927,24 @@ function T:DrawStrip(moho, view)
 
 	-- F-2.16: window buttons, top-right, as in Windows: [_] minimize, then maximize (one box) or
 	-- restore down (two overlapping boxes) while large
-	local sz = { right - 22 * k - 8, top + 3 * k, right - 8, top + 17 * k }
+	-- 1.1.0a (Doug, 3 Dec): far right, right of minimize / maximize: an arrow that moves the
+	-- Fimeline to the top or bottom of the view. Up arrow at the bottom, down arrow at the top
+	-- (it points where the panel will go).
+	local pa = { right - 22 * k - 8, top + 3 * k, right - 8, top + 17 * k }
+	hits.posUp, hits.posDown = nil, nil
+	if self.atTop then hits.posDown = pa else hits.posUp = pa end
+	col(g, C.btn); roundFill(g, pa[1], pa[2], pa[3], pa[4], 3 * k)
+	do
+		local cx, cy, q = (pa[1] + pa[3]) / 2, (pa[2] + pa[4]) / 2, 4 * k
+		local d = self.atTop and 1 or -1   -- +1 points down, -1 points up
+		col(g, C.btnIcon)
+		g:BeginShape()
+		g:AddLine(V(cx - q, cy - d * q * 0.55), V(cx + q, cy - d * q * 0.55))
+		g:AddLine(V(cx + q, cy - d * q * 0.55), V(cx, cy + d * q * 0.75))
+		g:AddLine(V(cx, cy + d * q * 0.75), V(cx - q, cy - d * q * 0.55))
+		g:EndShape()
+	end
+	local sz = { pa[1] - 4 * k - 22 * k, top + 3 * k, pa[1] - 4 * k, top + 17 * k }
 	hits.size = sz
 	local mn = { sz[1] - 4 * k - 22 * k, sz[2], sz[1] - 4 * k, sz[4] }
 	hits.mini = mn
@@ -5790,6 +5820,7 @@ function T:DrawStrip(moho, view)
 			local bx = math.max(left + 4, bx2 - bw); bx2 = bx + bw
 			local by2 = sw[2] - 4 * k
 			local by = by2 - bh
+			if by < 4 then by = sw[4] + 4 * k; by2 = by + bh end   -- 1.1.0a: no room above (Fimeline at the top): open downward
 			g:SetColor(36, 36, 40, 250); roundFill(g, bx, by, bx2, by2, 6 * k)
 			g:SetColor(170, 170, 176, 255); g:SetPenWidth(1.5); roundRect(g, bx, by, bx2, by2, 6 * k)
 			g:SetColor(235, 235, 240, 255); g:SetPenWidth(1.6)
@@ -5855,6 +5886,7 @@ function T:DrawStrip(moho, view)
 			local bx2 = bx + bw
 			local by2 = ib[2] - 4 * k
 			local by = by2 - bh
+			if by < 4 then by = ib[4] + 4 * k; by2 = by + bh end   -- 1.1.0a: no room above (Fimeline at the top): open downward
 			g:SetColor(36, 36, 40, 250); roundFill(g, bx, by, bx2, by2, 6 * k)
 			g:SetColor(170, 170, 176, 255); g:SetPenWidth(1.5); roundRect(g, bx, by, bx2, by2, 6 * k)
 			hits.interpBox = { bx, by, bx2, by2 }
@@ -5926,6 +5958,7 @@ function T:DrawNoBones(moho, view)
 	local k = self.large and 1.5 or 1
 	local left, right, bottom = 10, W - 10, H - 8
 	local top = bottom - 74 * k
+	if self.atTop then top = 8; bottom = top + 74 * k end   -- 1.1.0a: follows the Fimeline to the top
 	col(g, C.shadow); roundFill(g, left + 2, top + 3, right + 2, bottom + 3, 10 * k)
 	col(g, C.panel); roundFill(g, left, top, right, bottom, 10 * k)
 	col(g, C.panelEdge); g:SetPenWidth(1); roundRect(g, left, top, right, bottom, 10 * k)
@@ -6407,6 +6440,12 @@ function T:OnMouseDown(moho, e)
 			local wasBox = inRect(h.markBox, x, y)
 			self.markInfo = nil
 			if wasBox then e.view:DrawMe(); return end
+		end
+		if (h.posUp and inRect(h.posUp, x, y)) or (h.posDown and inRect(h.posDown, x, y)) then
+			-- 1.1.0a (Doug, 3 Dec): move the Fimeline to the top or bottom of the view
+			self.atTop = not self.atTop
+			self.tip, self.schemePick = nil, nil
+			e.view:DrawMe(); return
 		end
 		if inRect(h.size, x, y) then
 			-- F-2.16: maximize / restore down (from minimized, it opens again at full size)
@@ -6935,8 +6974,12 @@ function T:DoLayout(moho, layout)
 		tip(self.setPopup, "Settings", true)
 		if compact then
 			-- 28 Nov (Doug): mirrors the Fimeline title bar: Settings, Refresh Preview Images, T (Rename This Fage), Fix
-			layout:AddChild(self.setPopup)
-			if self._barSep then self._barSep() end   -- 28 Nov (Doug): icon | settings | recycle T repair claim | pose riffle | ...
+			-- 1.1.0a (Doug, 3 Dec): on the Minimal bar Settings goes at the right end (added after the
+			-- camera); the Full bar keeps it first, so it's never cut off at 150% scaling.
+			if not minimal then
+				layout:AddChild(self.setPopup)
+				if self._barSep then self._barSep() end
+			end   -- 28 Nov (Doug): icon | settings | recycle T repair claim | pose riffle | ...
 			local rf
 			pcall(function() rf = LM.GUI.ImageButton("ScriptResources/chz_moho_flipbook/chz_refresh", itip("Refresh preview images"), false, self.MSG_SETBASE + 98, false) end)
 			if not rf then rf = LM.GUI.Button("Refresh Images", self.MSG_SETBASE + 98); tip(rf, "Refresh preview images") end
@@ -7044,6 +7087,7 @@ function T:DoLayout(moho, layout)
 		local cam
 		pcall(function() cam = LM.GUI.ImageButton("ScriptResources/chz_moho_flipbook/chz_camera", itip("Capture the pose", true), false, self.MSG_SNAP, false) end)
 		layout:AddChild(cam or LM.GUI.Button("Camera", self.MSG_SNAP))
+		if minimal then sep(); layout:AddChild(self.setPopup) end   -- 1.1.0a: Settings at the right end of the Minimal bar
 		if pushed then pcall(function() layout:Pop() end) end
 		self:BuildSettings()
 		return

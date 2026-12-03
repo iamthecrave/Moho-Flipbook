@@ -398,7 +398,7 @@ end
 T._perf = PERF
 
 function T:Name()        return "Moho Flipbook" end
-function T:Version()     return "F-2.16bp" end   -- 28 Nov: clearer re-pick note for Full/Minimal   -- 28 Nov: space between interp and P B   -- 28 Nov: line after Settings; none between Pose and Riffle   -- 28 Nov: Fix menu -> Repair and Claim picture buttons   -- 28 Nov: 4 px between controls (2 too tight)   -- 28 Nov: tighter bar for 175%   -- 28 Nov: bar mirrors the Fimeline title bar; name boxes removed   -- 28 Nov: Riffle box needs 2+ adjacent fages   -- 28 Nov: naming in a gap captures a proper fage   -- 28 Nov: Full bar = marked-up bar; Minimal bar added   -- 28 Nov: compact bar laid out from Doug's mark-up   -- 28 Nov: compact options bar (fits 150% laptop screens)   -- 26 Nov: test build after F-2.16z   -- 26 Nov: Bug Hunt fixes; bigger +; three-dots Settings; Refresh Preview Images button
+function T:Version()     return "F-2.16bq" end   -- 3 Dec: Delete All Poses / Delete All Riffles (menus only)   -- 28 Nov: clearer re-pick note for Full/Minimal   -- 28 Nov: space between interp and P B   -- 28 Nov: line after Settings; none between Pose and Riffle   -- 28 Nov: Fix menu -> Repair and Claim picture buttons   -- 28 Nov: 4 px between controls (2 too tight)   -- 28 Nov: tighter bar for 175%   -- 28 Nov: bar mirrors the Fimeline title bar; name boxes removed   -- 28 Nov: Riffle box needs 2+ adjacent fages   -- 28 Nov: naming in a gap captures a proper fage   -- 28 Nov: Full bar = marked-up bar; Minimal bar added   -- 28 Nov: compact bar laid out from Doug's mark-up   -- 28 Nov: compact options bar (fits 150% laptop screens)   -- 26 Nov: test build after F-2.16z   -- 26 Nov: Bug Hunt fixes; bigger +; three-dots Settings; Refresh Preview Images button
 function T:UILabel()     return "Moho Flipbook" end
 function T:Creator()     return "Claude (AI)" end
 function T:Description() return "Pose bones; pages with holds on the canvas; snapshot/name/copy poses; drag to retime; Pose Test" end
@@ -568,6 +568,8 @@ T.MSG_PAUSEBOX = MOHO.MSG_BASE + 27 -- F-2.16 pause length box (options bar)
 T.MSG_INTERPDLG = MOHO.MSG_BASE + 28 -- F-2.16 opens the Interpolation window
 T.MSG_RENAME  = MOHO.MSG_BASE + 29   -- F-2.16 Rename This Fage (#3)
 T.MSG_CONVERT = MOHO.MSG_BASE + 30   -- F-2.16 Claim Hand-Keyed Fages (#5)
+T.MSG_DELPOSES = MOHO.MSG_BASE + 31   -- 3 Dec (Doug): Pose > Delete All Poses...
+T.MSG_DELRIFFS = MOHO.MSG_BASE + 32   -- 3 Dec (Doug): Riffle > Delete All Riffles...
 T.MSG_SETBASE = MOHO.MSG_BASE + 300  -- Settings menu: +1.. steps, +21.. hold lengths
 T.MSG_POSE   = MOHO.MSG_BASE + 100   -- + index of named pose
 
@@ -784,6 +786,50 @@ function T:SaveCopyRiffles(moho, list)
 		if #parts > 0 then table.insert(keep, RREG .. table.concat(parts, "|")) end
 		moho.layer:SetUserTags(table.concat(keep, ", "))
 	end)
+end
+
+-- 3 Dec (Doug): Delete All Poses / Delete All Riffles only take names off the menus. The Moho
+-- actions behind them stay (placed fages and riffle references keep working). Hidden names are
+-- kept in the bone layer's tags: "aifbhp=Wave|Nod" (poses), "aifbhr=Dance" (riffles).
+-- Saving a pose or making a riffle with a hidden name shows it again.
+local HIDE = { p = "aifbhp=", r = "aifbhr=" }
+local function hideEnc(n) return (n:gsub("[%%,|]", function(c) return string.format("%%%02X", c:byte()) end)) end
+local function hideDec(n) return (n:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)) end
+function T:HiddenNames(moho, kind)
+	local set, tags = {}, ""
+	pcall(function() tags = moho.layer:UserTags() or "" end)
+	for raw in tags:gmatch("[^,]+") do
+		local t = raw:match("^%s*(.-)%s*$")
+		if t:sub(1, #HIDE[kind]) == HIDE[kind] then
+			for e in t:sub(#HIDE[kind] + 1):gmatch("[^|]+") do set[hideDec(e)] = true end
+		end
+	end
+	return set
+end
+function T:SetHiddenNames(moho, kind, set)
+	local parts = {}
+	for n in pairs(set) do table.insert(parts, hideEnc(n)) end
+	table.sort(parts)
+	pcall(function()
+		local tags = moho.layer:UserTags() or ""
+		local keep = {}
+		for raw in tags:gmatch("[^,]+") do
+			local t = raw:match("^%s*(.-)%s*$")
+			if t ~= "" and t:sub(1, #HIDE[kind]) ~= HIDE[kind] then table.insert(keep, t) end
+		end
+		if #parts > 0 then table.insert(keep, HIDE[kind] .. table.concat(parts, "|")) end
+		moho.layer:SetUserTags(table.concat(keep, ", "))
+	end)
+end
+function T:Unhide(moho, kind, name)
+	local set = self:HiddenNames(moho, kind)
+	if set[name] then set[name] = nil; self:SetHiddenNames(moho, kind, set) end
+end
+-- names shown on the menu: saved names that aren't hidden
+function T:ShownNames(moho, kind, list)
+	local hid, out = self:HiddenNames(moho, kind), {}
+	for _, n in ipairs(list) do if not hid[n] then table.insert(out, n) end end
+	return out
 end
 
 local POSE_MODE = (MOHO.INTERP_POSE ~= nil) and MOHO.INTERP_POSE or 6   -- Moho's "reference to an action" key
@@ -1679,6 +1725,7 @@ function T:SavePose(moho, name, f)
 	actOff(bl)
 	pcall(function() self:SaveExtrasPose(moho, name, xv) end)
 	pcall(function() moho:SetCurFrame(cur) end)
+	if ok then pcall(function() self:Unhide(moho, "p", name) end) end   -- 3 Dec: saved again = shown again
 	return ok
 end
 
@@ -1829,6 +1876,7 @@ function T:MakeRiffle(moho, name)
 		self.note = "RIFFLE '" .. name:upper() .. "' SAVED: " .. #frames .. " FAGE" .. (#frames > 1 and "S" or "") ..
 			", " .. string.format("%d", last - first + 1) .. " FRAMES  (ACTIONS WINDOW)"
 		self.noteFrame = cur
+		pcall(function() self:Unhide(moho, "r", name) end)   -- 3 Dec: made again = shown again
 	else
 		LM.GUI.Alert(LM.GUI.ALERT_WARNING, "Couldn't make the riffle.", tostring(err), nil, "OK", nil, nil)
 	end
@@ -8178,10 +8226,11 @@ function T:UpdateWidgets(moho)
 		pcall(function()
 			self.poseMenu = LM.GUI.Menu("Pose")
 			self.posePopup:SetMenu(self.poseMenu)
-			local saved = self:SavedPoseNames(moho)
+			local allSaved = self:SavedPoseNames(moho)
+			local saved = self:ShownNames(moho, "p", allSaved)   -- 3 Dec: deleted (hidden) poses left off
 			local savedSet = {}
+			for _, n in ipairs(allSaved) do savedSet[n] = true end
 			for _, n in ipairs(saved) do
-				savedSet[n] = true
 				table.insert(self.namedList, { kind = "saved", name = n })
 				self.poseMenu:AddItem(n, 0, self.MSG_POSE + #self.namedList)
 			end
@@ -8220,6 +8269,8 @@ function T:UpdateWidgets(moho)
 					table.insert(self.namedList, { kind = "forget", name = n })
 					self.poseMenu:AddItem("Forget: " .. n, 0, self.MSG_POSE + #self.namedList)
 				end
+				self.poseMenu:AddItem("", 0, 0)
+				self.poseMenu:AddItem("Delete All Poses...", 0, self.MSG_DELPOSES)
 			end
 			self.posePopup:Redraw()
 		end)
@@ -8228,7 +8279,7 @@ function T:UpdateWidgets(moho)
 		pcall(function()
 			self.riffMenu = LM.GUI.Menu("Riffle")
 			self.riffPopup:SetMenu(self.riffMenu)
-			self.riffList = self:RiffleNames(moho)
+			self.riffList = self:ShownNames(moho, "r", self:RiffleNames(moho))   -- 3 Dec: deleted (hidden) riffles left off
 			self.riffMenu:AddItem("Make riffle from selected fages...", 0, self.MSG_RNEW)
 			if #self.riffList > 0 then self.riffMenu:AddItem("", 0, 0) end
 			for i, n in ipairs(self.riffList) do self.riffMenu:AddItem(n, 0, self.MSG_RPICK + i) end
@@ -8236,6 +8287,10 @@ function T:UpdateWidgets(moho)
 			self.riffMenu:AddItem("", 0, 0)
 			self.riffMenu:AddItem("Place as Reference (stays linked)", 0, self.MSG_LINK)
 			self.riffMenu:SetChecked(self.MSG_LINK, self.linked and true or false)
+			if #self.riffList > 0 then
+				self.riffMenu:AddItem("", 0, 0)
+				self.riffMenu:AddItem("Delete All Riffles...", 0, self.MSG_DELRIFFS)
+			end
 			self.riffPopup:Redraw()
 		end)
 	end
@@ -8365,6 +8420,24 @@ function T:HandleMessage(moho, view, msg)
 		self.pauseLen = self.PAUSES[msg - self.MSG_SETBASE - 80]; self:BuildSettings()
 	elseif msg == self.MSG_DEL then self:DeletePage(moho)
 	elseif msg == self.MSG_RNEW then self:MakeRiffleAsk(moho)
+	elseif msg == self.MSG_DELPOSES or msg == self.MSG_DELRIFFS then
+		-- 3 Dec (Doug): warn, then take every saved pose (or riffle) off its menu. The actions stay.
+		local poses = (msg == self.MSG_DELPOSES)
+		local kind = poses and "p" or "r"
+		local shown = self:ShownNames(moho, kind, poses and self:SavedPoseNames(moho) or self:RiffleNames(moho))
+		if #shown > 0 then
+			local what = poses and "pose" or "riffle"
+			local n = #shown
+			if LM.GUI.Alert(LM.GUI.ALERT_WARNING,
+				"Delete all " .. n .. " saved " .. what .. (n > 1 and "s" or "") .. " from the " .. (poses and "Pose" or "Riffle") .. " menu?",
+				"Their Moho actions stay in the Actions window, and fages already placed don't change. " ..
+				"This can't be undone from the menu.", nil, "Delete All", "Cancel", nil) == 0 then
+				local set = self:HiddenNames(moho, kind)
+				for _, nm in ipairs(shown) do set[nm] = true end
+				self:SetHiddenNames(moho, kind, set)
+				moho.document:SetDirty()
+			end
+		end
 	elseif msg == self.MSG_RIFF then
 		if self:MakeRiffle(moho, self.riffBox:Value()) then pcall(function() self.riffBox:SetValue("") end) end
 	elseif msg == self.MSG_ROUGH then if not self.rough then self:SetRough(moho, true) end; self:BuildInterpMenu()

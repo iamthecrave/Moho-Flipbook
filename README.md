@@ -84,7 +84,7 @@ Working with Claude to create Moho Flipbook, I had it focus on one directive: Fl
 
 ## Installing
 ### The Boring Way
-Download [chz_moho_flipbook_1.0.0-beta.1.zip](https://github.com/iamthecrave/Moho-Flipbook/releases/download/v1.0.0-beta.1/chz_moho_flipbook_1.0.0-beta.1.zip), unzip it, then either:
+Download [chz_moho_flipbook_1.0.0.zip](https://github.com/iamthecrave/Moho-Flipbook/releases/download/v1.0.0/chz_moho_flipbook_1.0.0.zip), unzip it, then either:
 - In Moho, choose **Scripts > Install Script...**, click **Select A Script Folder** and pick the unzipped `chz_moho_flipbook` folder, or
 - Copy its `tool` and `ScriptResources` folders into the `scripts` folder of your Custom Content Folder (**File > Open Custom Content Folder**).
 Restart Moho. Flipbook appears in the Tools panel.

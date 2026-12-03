@@ -7,9 +7,11 @@ A Flipbook add-on for Moho Pro 14 (tested on Moho Pro 14.5.1, Windows). Capture 
 
 <img src="images/overview-v2.png" alt="Moho with Flipbook: the Fimeline of Fages across the bottom of the canvas, Moho timeline below">
 
-**Watch it in action:**
+**Here's a taste!**
 
-https://github.com/user-attachments/assets/7d44c127-8715-4acf-a524-b9474eb4259d
+https://github.com/user-attachments/assets/08fc72db-ad8c-4053-922c-d79fc2d96c08
+
+
 
 
 ## In a Nutshell

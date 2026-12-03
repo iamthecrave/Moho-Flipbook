@@ -1,5 +1,7 @@
 # **Moho Flipbook 1.0 How Do I...?**
 
+*Latest version online: [Moho Flipbook FAQ](https://docs.google.com/document/d/e/2PACX-1vSp9cyMgLfWdkxIpfIvhgKU5Cjd3uHJcu0WScon2h3XyF2SETPApENmB6pPplr8DCt6dmtnxTZyCCe8/pub)*
+
 *Quick answers for Moho Flipbook 1.0 (Moho Pro 14, Windows). Use the outline on the left to jump to a question, or Ctrl+F to search. Drafted with AI; see Authorship at the end.*
 
 # **The big questions**
